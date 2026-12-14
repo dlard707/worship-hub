@@ -21,14 +21,5 @@
     "tipo": "musica",
     "titulo": "Na Terra Como no Céu",
     "url": "musicas/louvor-domingo-2a-musica-master.mp3"
-  },
-  {
-    "id": "teste-admin-mxn8fhu5",
-    "titulo": "Teste Admin",
-    "artista": "",
-    "creditos": [],
-    "tipo": "musica",
-    "fonte": "link",
-    "url": "https://example.com/teste-admin.mp3"
   }
 ]
