@@ -150,18 +150,35 @@
       <button class="chip" data-filtro="video">🎬 Vídeos</button>
     </div>
     <input class="search" id="busca" type="search" placeholder="Buscar música ou vídeo...">
-    <button class="btn" id="btnAdicionar">＋ Adicionar</button>
+    <button class="btn" id="btnAdicionar" style="display:none">＋ Adicionar</button>
+    <button class="btn ghost" id="btnAdmin">🔐 Admin</button>
+    <button class="btn ghost" id="btnSair" style="display:none">Sair</button>
   </div>
+
+  
+  <section class="painel" id="painelLogin">
+    <h2>🔐 Admin</h2>
+    <p class="ajuda">Entre para subir ou eliminar músicas e vídeos. O login é conferido no
+    Supabase — usuário e senha não ficam no código do site.</p>
+    <form id="formLogin">
+      <div class="duas">
+        <div class="campo">
+          <label for="loginUsuario">Usuário</label>
+          <input type="text" id="loginUsuario" autocomplete="username" required>
+        </div>
+        <div class="campo">
+          <label for="loginSenha">Senha</label>
+          <input type="password" id="loginSenha" autocomplete="current-password" required>
+        </div>
+      </div>
+      <button class="btn" type="submit" id="btnEntrar">Entrar</button>
+      <div class="status" id="statusLogin"></div>
+    </form>
+  </section>
 
   <section class="painel" id="painelAdicionar">
     <h2>Adicionar música ou vídeo</h2>
-    <p class="ajuda">
-      Cole um link do <b>YouTube, Vimeo ou de um arquivo</b> (mp3, mp4 etc.), ou escolha um
-      <b>arquivo do seu aparelho</b> para guardar no GitHub. Para salvar, o app usa um
-      <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">token do GitHub</a>
-      com permissão <i>Contents: Read and write</i> só neste repositório — o token fica guardado
-      apenas neste navegador, nunca vai para o repositório.
-    </p>
+    <p class="ajuda">Cole um link do <b>YouTube, Vimeo ou de um arquivo</b> (mp3, mp4 etc.), ou escolha um <b>arquivo do seu aparelho</b> para guardar no GitHub. Só o admin logado consegue salvar ou eliminar itens.</p>
     <form id="formAdicionar">
       <div class="duas">
         <div class="campo">
@@ -193,16 +210,6 @@
       <div class="campo">
         <label for="fArquivo">...ou arquivo para guardar no GitHub (mp3, wav, mp4, webm...)</label>
         <input type="file" id="fArquivo" accept="audio/*,video/*,.mp3,.wav,.ogg,.m4a,.mp4,.webm,.mov">
-      </div>
-      <div class="duas">
-        <div class="campo">
-          <label for="fRepo">Repositório (dono/nome)</label>
-          <input type="text" id="fRepo" value="dlard707/worship-hub">
-        </div>
-        <div class="campo">
-          <label for="fToken">Token do GitHub *</label>
-          <input type="password" id="fToken" placeholder="github_pat_..." autocomplete="off">
-        </div>
       </div>
       <button class="btn" type="submit" id="btnSalvar">Salvar no GitHub</button>
       <button class="btn ghost" type="button" id="btnCancelar">Cancelar</button>
@@ -248,6 +255,7 @@
 
 <audio id="audio" preload="metadata"></audio>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 "use strict";
 const CATALOGO_FALLBACK = [
@@ -341,10 +349,11 @@ function renderizar(){
       '<div class="meta">' + esc(rotuloFonte(item)) + dur + "</div>" +
       '<div class="acoes">' +
         '<button class="play">' + (item.tipo === "video" ? "▶ Assistir" : "▶ Tocar") + "</button>" +
-        '<button class="remover" title="Remover do catálogo">🗑</button>' +
+        (logado ? '<button class="remover" title="Eliminar">🗑</button>' : '') +
       "</div>";
     card.querySelector(".play").addEventListener("click", () => tocar(item));
-    card.querySelector(".remover").addEventListener("click", () => remover(item));
+    const btnRemover = card.querySelector(".remover");
+    if(btnRemover) btnRemover.addEventListener("click", () => remover(item));
     lista.appendChild(card);
   }
 }
@@ -443,18 +452,68 @@ document.querySelectorAll(".chip").forEach(chip => {
 });
 $("busca").addEventListener("input", renderizar);
 
-/* ---------- Adicionar / remover via GitHub API ---------- */
+/* ---------- Admin (Supabase Auth + Edge Function) ---------- */
+// Chaves públicas do Supabase (seguras no navegador; a senha do admin
+// e o token do GitHub nunca ficam neste código).
+const SUPABASE_URL = "https://zbnaggbetfueezvbhups.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_MLKzS_eR-iTOG4jLGcVDMA_G22-mfeh";
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+let logado = false;
+
+function atualizarUIAdmin(){
+  $("btnAdicionar").style.display = logado ? "" : "none";
+  $("btnSair").style.display = logado ? "" : "none";
+  $("btnAdmin").style.display = logado ? "none" : "";
+  if(!logado) $("painelAdicionar").classList.remove("aberto");
+  renderizar();
+}
+sb.auth.getSession().then(({data}) => { logado = !!data.session; atualizarUIAdmin(); });
+sb.auth.onAuthStateChange((_e, session) => { logado = !!session; atualizarUIAdmin(); });
+
+$("btnAdmin").addEventListener("click", () => $("painelLogin").classList.toggle("aberto"));
+$("btnSair").addEventListener("click", async () => { await sb.auth.signOut(); });
+$("formLogin").addEventListener("submit", async e => {
+  e.preventDefault();
+  const status = $("statusLogin");
+  const usuario = $("loginUsuario").value.trim().toLowerCase();
+  const email = usuario.includes("@") ? usuario : usuario + "@codaciencia.com";
+  $("btnEntrar").disabled = true;
+  status.className = "status"; status.textContent = "Entrando...";
+  const {error} = await sb.auth.signInWithPassword({email, password: $("loginSenha").value});
+  $("btnEntrar").disabled = false;
+  if(error){
+    status.className = "status erro";
+    status.textContent = "Usuário ou senha incorretos.";
+    return;
+  }
+  status.className = "status ok"; status.textContent = "✅ Login feito!";
+  $("loginSenha").value = "";
+  $("painelLogin").classList.remove("aberto");
+  $("painelAdicionar").classList.add("aberto");
+});
+
+async function adminApi(corpo){
+  const {data:{session}} = await sb.auth.getSession();
+  if(!session) throw new Error("Faça login como admin primeiro.");
+  const r = await fetch(SUPABASE_URL + "/functions/v1/worship-admin", {
+    method: "POST",
+    headers: {
+      "Authorization": "Bearer " + session.access_token,
+      "apikey": SUPABASE_ANON_KEY,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(corpo)
+  });
+  const dados = await r.json().catch(() => ({}));
+  if(!r.ok) throw new Error(dados.erro || ("Servidor respondeu " + r.status));
+  return dados;
+}
+
 $("btnAdicionar").addEventListener("click", () => {
   $("painelAdicionar").classList.toggle("aberto");
-  $("fToken").value = localStorage.getItem("worshipHubToken") || "";
-  $("fRepo").value = localStorage.getItem("worshipHubRepo") || "dlard707/worship-hub";
 });
 $("btnCancelar").addEventListener("click", () => $("painelAdicionar").classList.remove("aberto"));
 
-function slug(texto){
-  return texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")
-    .replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,60) || "item";
-}
 function paraBase64(buffer){
   const bytes = new Uint8Array(buffer);
   let bin = "";
@@ -464,113 +523,64 @@ function paraBase64(buffer){
   }
   return btoa(bin);
 }
-async function gh(repo, token, metodo, caminho, corpo){
-  const r = await fetch("https://api.github.com/repos/" + repo + caminho, {
-    method: metodo,
-    headers: {
-      "Authorization": "Bearer " + token,
-      "Accept": "application/vnd.github+json",
-      "Content-Type": "application/json"
-    },
-    body: corpo ? JSON.stringify(corpo) : undefined
-  });
-  const dados = await r.json().catch(() => ({}));
-  if(!r.ok) throw new Error(dados.message || ("GitHub respondeu " + r.status));
-  return dados;
-}
-async function atualizarCatalogo(repo, token, transformar, mensagem){
-  const atual = await gh(repo, token, "GET", "/contents/catalogo.json");
-  const texto = decodeURIComponent(escape(atob(atual.content.replace(/\n/g,""))));
-  const itens = JSON.parse(texto);
-  const lista = Array.isArray(itens) ? itens : (itens.itens || []);
-  const nova = transformar(lista);
-  await gh(repo, token, "PUT", "/contents/catalogo.json", {
-    message: mensagem,
-    content: btoa(unescape(encodeURIComponent(JSON.stringify(nova, null, 2) + "\n"))),
-    sha: atual.sha
-  });
-  return nova;
-}
-function credenciais(){
-  const repo = $("fRepo").value.trim() || localStorage.getItem("worshipHubRepo") || "dlard707/worship-hub";
-  const token = $("fToken").value.trim() || localStorage.getItem("worshipHubToken") || "";
-  return {repo, token};
-}
 
 $("formAdicionar").addEventListener("submit", async e => {
   e.preventDefault();
   const status = $("statusForm");
-  const {repo, token} = credenciais();
   const titulo = $("fTitulo").value.trim();
   const artista = $("fArtista").value.trim();
+  const tipo = $("fTipo").value;
+  const link = $("fLink").value.trim();
+  const arquivo = $("fArquivo").files[0];
   const creditos = $("fCreditos").value.split(/[|\n]/).map(l => l.trim()).filter(Boolean)
     .map(l => { const i = l.indexOf(":"); return i > 0
       ? {papel:l.slice(0,i).trim(), nome:l.slice(i+1).trim()} : null; })
     .filter(c => c && c.papel && c.nome);
-  let tipo = $("fTipo").value;
-  const link = $("fLink").value.trim();
-  const arquivo = $("fArquivo").files[0];
   status.className = "status";
-  if(!token){ status.className = "status erro"; status.textContent = "Cole seu token do GitHub para salvar."; return; }
-  if(!link && !arquivo){ status.className = "status erro"; status.textContent = "Cole um link ou escolha um arquivo."; return; }
-  localStorage.setItem("worshipHubToken", token);
-  localStorage.setItem("worshipHubRepo", repo);
+  if(!link && !arquivo){
+    status.className = "status erro";
+    status.textContent = "Cole um link ou escolha um arquivo.";
+    return;
+  }
   $("btnSalvar").disabled = true;
   try{
-    let item;
+    const corpo = {acao:"adicionar", titulo, artista, tipo, creditos};
     if(arquivo){
-      const ehVideo = arquivo.type.startsWith("video") || /\.(mp4|webm|mov|mkv)$/i.test(arquivo.name);
-      tipo = ehVideo ? "video" : "musica";
-      const ext = (arquivo.name.match(/\.[a-z0-9]+$/i) || [""])[0].toLowerCase();
-      const pasta = tipo === "video" ? "videos" : "musicas";
-      const caminho = pasta + "/" + slug(titulo) + "-" + Date.now().toString(36) + ext;
-      status.textContent = "Enviando arquivo (" + (arquivo.size/1048576).toFixed(1) + " MB) para o GitHub...";
-      await gh(repo, token, "PUT", "/contents/" + caminho, {
-        message: "Worship Hub: adiciona " + titulo,
-        content: paraBase64(await arquivo.arrayBuffer())
-      });
-      item = {id: slug(titulo) + "-" + Date.now().toString(36), titulo, artista,
-              tipo, fonte:"arquivo", url:caminho, creditos};
+      status.textContent = "Enviando arquivo (" + (arquivo.size/1048576).toFixed(1) + " MB)...";
+      corpo.arquivo = {nome: arquivo.name, conteudoBase64: paraBase64(await arquivo.arrayBuffer())};
     }else{
-      const fonte = youtubeId(link) ? "youtube" : (vimeoId(link) ? "vimeo" : "link");
-      if(fonte === "youtube" || fonte === "vimeo") tipo = "video";
-      item = {id: slug(titulo) + "-" + Date.now().toString(36), titulo, artista,
-              tipo, fonte, url:link, creditos};
+      corpo.link = link;
+      status.textContent = "Salvando...";
     }
-    status.textContent = "Atualizando o catálogo...";
-    catalogo = await atualizarCatalogo(repo, token,
-      lista => lista.concat([item]),
-      "Worship Hub: cataloga " + titulo);
+    const dados = await adminApi(corpo);
+    catalogo = dados.catalogo;
     renderizar();
     status.className = "status ok";
     status.textContent = "✅ Salvo no GitHub! Já aparece aqui; no site publicado pode levar ~1 minuto.";
     e.target.reset();
-    $("fRepo").value = repo; $("fToken").value = token;
   }catch(err){
     status.className = "status erro";
-    status.textContent = "Não consegui salvar: " + err.message +
-      ". Confira o token (Contents: Read and write neste repositório) e tente de novo.";
+    status.textContent = "Não consegui salvar: " + err.message;
   }finally{
     $("btnSalvar").disabled = false;
   }
 });
 
 async function remover(item){
-  const {repo, token} = credenciais();
-  if(!token){
-    $("painelAdicionar").classList.add("aberto");
-    $("statusForm").className = "status erro";
-    $("statusForm").textContent = "Para remover, cole seu token do GitHub aqui em cima e toque na lixeira de novo.";
+  if(!logado){
+    $("painelLogin").classList.add("aberto");
+    $("statusLogin").className = "status erro";
+    $("statusLogin").textContent = "Entre como admin para eliminar itens.";
     return;
   }
-  if(!confirm('Remover "' + item.titulo + '" do catálogo? O arquivo continua no repositório.')) return;
+  if(!confirm('Eliminar "' + item.titulo + '"? ' +
+    (item.fonte === "arquivo" ? "O arquivo também será apagado do GitHub." : "Só sai do catálogo."))) return;
   try{
-    catalogo = await atualizarCatalogo(repo, token,
-      lista => lista.filter(i => i.id !== item.id),
-      "Worship Hub: remove " + item.titulo + " do catálogo");
+    const dados = await adminApi({acao:"eliminar", id:item.id});
+    catalogo = dados.catalogo;
     renderizar();
   }catch(err){
-    alert("Não consegui remover: " + err.message);
+    alert("Não consegui eliminar: " + err.message);
   }
 }
 
