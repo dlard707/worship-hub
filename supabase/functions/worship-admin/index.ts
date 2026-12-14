@@ -208,6 +208,26 @@ Deno.serve(async (req) => {
       return json({ ok: true, catalogo: nova });
     }
 
+
+    if (corpo.acao === "live") {
+      const conteudo = JSON.stringify({
+        ativo: !!corpo.ativo,
+        titulo: String(corpo.titulo || "").trim(),
+        link: String(corpo.link || "").trim(),
+      }, null, 2) + "\n";
+      let shaLive: string | undefined;
+      try {
+        const atual = await gh(token, "GET", "/contents/live.json");
+        shaLive = atual.sha;
+      } catch (_e) { /* live.json ainda não existe */ }
+      await gh(token, "PUT", "/contents/live.json", {
+        message: corpo.ativo ? "Worship Hub: ativa live" : "Worship Hub: encerra live",
+        content: paraBase64Texto(conteudo),
+        ...(shaLive ? { sha: shaLive } : {}),
+      });
+      return json({ ok: true, live: JSON.parse(conteudo) });
+    }
+
     return json({ erro: "Ação desconhecida." }, 400);
   } catch (e) {
     return json({ erro: e instanceof Error ? e.message : String(e) }, 500);
