@@ -1,1 +1,34 @@
-[{"artista":"Banda da IPGMM","creditos":[{"nome":"Pedro Ríos","papel":"Lead Vocal e Violão"},{"nome":"David Larronda","papel":"Baixo"},{"nome":"Davi Ferri","papel":"Bateria"}],"duracaoSeg":877,"fonte":"arquivo","id":"na-terra-como-no-ceu-banda-ipgmm","tipo":"musica","titulo":"Na Terra Como no Céu","url":"musicas/louvor-domingo-2a-musica-master.mp3"}]
+[
+  {
+    "artista": "Banda da IPGMM",
+    "creditos": [
+      {
+        "nome": "Pedro Ríos",
+        "papel": "Lead Vocal e Violão"
+      },
+      {
+        "nome": "David Larronda",
+        "papel": "Baixo"
+      },
+      {
+        "nome": "Davi Ferri",
+        "papel": "Bateria"
+      }
+    ],
+    "duracaoSeg": 877,
+    "fonte": "arquivo",
+    "id": "na-terra-como-no-ceu-banda-ipgmm",
+    "tipo": "musica",
+    "titulo": "Na Terra Como no Céu",
+    "url": "musicas/louvor-domingo-2a-musica-master.mp3"
+  },
+  {
+    "id": "teste-admin-mxn8fhu5",
+    "titulo": "Teste Admin",
+    "artista": "",
+    "creditos": [],
+    "tipo": "musica",
+    "fonte": "link",
+    "url": "https://example.com/teste-admin.mp3"
+  }
+]
