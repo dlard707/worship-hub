@@ -1,5 +1,5 @@
-// Worship Hub — cache só da casca do app (nunca da mídia, para o streaming funcionar bem)
-const CACHE = "worship-hub-v1";
+// Worship Hub — cache só para uso offline; página e catálogo sempre buscam a versão nova primeiro
+const CACHE = "worship-hub-v2";
 const SHELL = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -16,7 +16,14 @@ self.addEventListener("fetch", e => {
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
   // Catálogo e mídia: sempre rede (catálogo muda; mídia usa range requests)
   if (url.pathname.endsWith("catalogo.json") || /\.(mp3|wav|ogg|m4a|mp4|webm|mov)$/i.test(url.pathname)) return;
+  // Página/app: rede primeiro (atualizações aparecem na hora), cache só como reserva offline
   e.respondWith(
-    caches.match(e.request).then(hit => hit || fetch(e.request))
+    fetch(e.request)
+      .then(resp => {
+        const copia = resp.clone();
+        caches.open(CACHE).then(c => c.put(e.request, copia));
+        return resp;
+      })
+      .catch(() => caches.match(e.request))
   );
 });
