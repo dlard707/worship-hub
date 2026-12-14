@@ -64,6 +64,60 @@ async function gravarCatalogo(token: string, sha: string, lista: unknown[], mens
   });
 }
 
+function escHtml(t: string) {
+  return String(t ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
+}
+
+// Página de compartilhamento de um item: card bonito (Open Graph) com o nome
+// da música e redirecionamento para o app já na música (?musica=<id>).
+function paginaCompartilhar(item: Record<string, unknown>) {
+  const titulo = escHtml(String(item.titulo || ""));
+  const artista = escHtml(String(item.artista || ""));
+  const creditos = (Array.isArray(item.creditos) ? item.creditos : [])
+    .map((c: { papel: string; nome: string }) => escHtml(c.papel) + ": " + escHtml(c.nome))
+    .join(" · ");
+  const nomeCompleto = titulo + (artista ? " — " + artista : "");
+  const descricao = "Ouça louvores ao vivo!" + (creditos ? " " + creditos : "");
+  return `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>${nomeCompleto} | Worship Hub</title>
+<meta name="description" content="Ouça &quot;${titulo}&quot;${artista ? " — " + artista : ""}. ${descricao}">
+<meta property="og:title" content="▶ ${nomeCompleto}">
+<meta property="og:description" content="${descricao}">
+<meta property="og:type" content="music.song">
+<meta property="og:url" content="https://dlard707.github.io/worship-hub/compartilhar/${item.id}.html">
+<meta property="og:image" content="https://dlard707.github.io/worship-hub/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="▶ ${nomeCompleto}">
+<meta name="twitter:description" content="${descricao}">
+<meta name="twitter:image" content="https://dlard707.github.io/worship-hub/og-image.png">
+<meta http-equiv="refresh" content="0; url=../?musica=${item.id}">
+<script>location.replace("../?musica=${item.id}");</script>
+</head>
+<body style="font-family:system-ui,sans-serif;background:#120b24;color:#f4f0ff;text-align:center;padding:60px 20px">
+<p style="font-size:64px">▶</p>
+<h1>${titulo}</h1>
+${artista ? `<p>${artista}</p>` : ""}
+<p><a style="color:#f5c451;font-size:20px" href="../?musica=${item.id}">Ouvir no Worship Hub</a></p>
+</body>
+</html>
+`;
+}
+
+function paraBase64Texto(texto: string) {
+  const bytes = new TextEncoder().encode(texto);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ erro: "Método não permitido" }, 405);
@@ -119,6 +173,12 @@ Deno.serve(async (req) => {
       const { sha, lista } = await lerCatalogo(token);
       lista.push(item);
       await gravarCatalogo(token, sha, lista, "Worship Hub: cataloga " + titulo);
+      try {
+        await gh(token, "PUT", "/contents/compartilhar/" + item.id + ".html", {
+          message: "Worship Hub: página de compartilhamento de " + titulo,
+          content: paraBase64Texto(paginaCompartilhar(item)),
+        });
+      } catch (_e) { /* item já catalogado; página pode ser gerada depois */ }
       return json({ ok: true, catalogo: lista });
     }
 
@@ -138,6 +198,13 @@ Deno.serve(async (req) => {
           });
         } catch (_e) { /* arquivo já não existia; catálogo já foi atualizado */ }
       }
+      try {
+        const pag = await gh(token, "GET", "/contents/compartilhar/" + item.id + ".html");
+        await gh(token, "DELETE", "/contents/compartilhar/" + item.id + ".html", {
+          message: "Worship Hub: apaga página de compartilhamento de " + item.titulo,
+          sha: pag.sha,
+        });
+      } catch (_e) { /* página já não existia */ }
       return json({ ok: true, catalogo: nova });
     }
 
