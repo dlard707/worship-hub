@@ -140,6 +140,12 @@
     position:absolute;top:14px;right:16px;background:#2a1e55;color:#fff;border:none;
     width:42px;height:42px;border-radius:50%;font-size:20px;cursor:pointer;z-index:2;
   }
+  .live{background:var(--card);border:1px solid #7f1d2d;border-radius:var(--radius);padding:16px;margin:6px 0 18px;}
+  .live h2{display:flex;align-items:center;gap:10px;font-size:20px;margin-bottom:6px;flex-wrap:wrap;}
+  .badge-live{background:#dc2626;color:#fff;border-radius:6px;padding:3px 10px;font-size:13px;font-weight:800;letter-spacing:.6px;animation:pulso 1.6s infinite;}
+  @keyframes pulso{0%,100%{opacity:1}50%{opacity:.55}}
+  .live .quadro{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;margin-top:10px;}
+  .live iframe{position:absolute;inset:0;width:100%;height:100%;border:0;}
   footer{max-width:960px;margin:26px auto 0;padding:0 18px;color:var(--muted);font-size:13px;text-align:center;line-height:1.6;}
   footer a{color:var(--accent2);}
 </style>
@@ -152,6 +158,12 @@
 </header>
 
 <main>
+  <section class="live" id="secaoLive" style="display:none">
+    <h2><span class="badge-live">● AO VIVO</span> <span id="liveTitulo">Transmissão ao vivo</span>
+      <button class="btn ghost" id="btnCompartilharLive" style="margin-left:auto">↗ Compartilhar live</button></h2>
+    <div class="quadro" id="liveQuadro"></div>
+  </section>
+
   <div class="toolbar">
     <div class="chips" role="tablist">
       <button class="chip active" data-filtro="todos">Todos</button>
@@ -224,6 +236,25 @@
       <button class="btn" type="submit" id="btnSalvar">Salvar no GitHub</button>
       <button class="btn ghost" type="button" id="btnCancelar">Cancelar</button>
       <div class="status" id="statusForm"></div>
+    </form>
+    <hr style="border:none;border-top:1px solid #46357e;margin:20px 0">
+    <h2>🔴 Transmissão ao vivo (YouTube)</h2>
+    <p class="ajuda">Inicie a live no YouTube, cole aqui o link dela e clique em <b>Ativar live</b>:
+    a seção AO VIVO aparece no topo do Worship Hub para todo mundo. Ao terminar, clique em <b>Encerrar live</b>.</p>
+    <form id="formLive">
+      <div class="duas">
+        <div class="campo">
+          <label for="liveTituloForm">Título da live</label>
+          <input type="text" id="liveTituloForm" placeholder="Ex.: Culto de domingo — Banda da IPGMM">
+        </div>
+        <div class="campo">
+          <label for="liveLink">Link da live no YouTube</label>
+          <input type="url" id="liveLink" placeholder="https://www.youtube.com/live/...">
+        </div>
+      </div>
+      <button class="btn" type="submit" id="btnAtivarLive" style="background:#dc2626">🔴 Ativar live</button>
+      <button class="btn ghost" type="button" id="btnEncerrarLive">Encerrar live</button>
+      <div class="status" id="statusLive"></div>
     </form>
   </section>
 
@@ -471,6 +502,63 @@ document.querySelectorAll(".chip").forEach(chip => {
 });
 $("busca").addEventListener("input", renderizar);
 
+/* ---------- Ao vivo (YouTube) ---------- */
+async function carregarLive(){
+  try{
+    const r = await fetch("live.json?t=" + Date.now(), {cache:"no-store"});
+    if(!r.ok) return;
+    const live = await r.json();
+    const id = live && live.ativo ? youtubeId(live.link || "") : null;
+    if(!id) return;
+    $("liveTitulo").textContent = live.titulo || "Transmissão ao vivo";
+    $("liveQuadro").innerHTML =
+      '<iframe src="https://www.youtube.com/embed/' + id +
+      '?autoplay=1&mute=1&rel=0" title="Live no YouTube" ' +
+      'allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+    $("secaoLive").style.display = "block";
+    if(new URLSearchParams(location.search).has("live")){
+      $("secaoLive").scrollIntoView({behavior:"smooth"});
+    }
+  }catch(e){ /* sem live */ }
+}
+$("btnCompartilharLive").addEventListener("click", async () => {
+  const base = location.origin + location.pathname.replace(/[^/]*$/, "");
+  const dados = {title:"Worship Hub — Ao vivo",
+    text:"Estamos ao vivo no Worship Hub! 🎵 Vem assistir:",
+    url: base + "compartilhar/ao-vivo.html"};
+  try{
+    if(navigator.share){ await navigator.share(dados); return; }
+    throw new Error("sem share");
+  }catch(e){
+    if(e && e.name === "AbortError") return;
+    try{
+      await navigator.clipboard.writeText(dados.text + " " + dados.url);
+      alert("Link da live copiado!");
+    }catch(_e){ prompt("Copie o link da live:", dados.url); }
+  }
+});
+async function salvarLive(ativo){
+  const status = $("statusLive");
+  const link = $("liveLink").value.trim();
+  if(ativo && !youtubeId(link)){
+    status.textContent = "Cole um link válido de live/vídeo do YouTube.";
+    return;
+  }
+  status.textContent = ativo ? "Ativando a live..." : "Encerrando a live...";
+  try{
+    const dados = await adminApi({acao:"live", ativo,
+      titulo: $("liveTituloForm").value.trim(), link});
+    status.textContent = ativo
+      ? "🔴 Live ativada! Ela aparece no topo do site em cerca de 1 minuto."
+      : "Live encerrada. A seção AO VIVO some do site em cerca de 1 minuto.";
+    setTimeout(carregarLive, 65000);
+  }catch(e){
+    status.textContent = "Erro: " + e.message;
+  }
+}
+$("formLive").addEventListener("submit", (ev) => { ev.preventDefault(); salvarLive(true); });
+$("btnEncerrarLive").addEventListener("click", () => salvarLive(false));
+
 /* ---------- Compartilhar ---------- */
 function linkDoItem(item){
   const base = location.origin + location.pathname.replace(/[^/]*$/, "");
@@ -675,6 +763,7 @@ async function remover(item){
 }
 
 carregarCatalogo();
+carregarLive();
 if("serviceWorker" in navigator){
   navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
