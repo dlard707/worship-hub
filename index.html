@@ -331,6 +331,7 @@ async function carregarCatalogo(){
     catalogo = CATALOGO_FALLBACK.slice();
   }
   renderizar();
+  abrirItemDoLink();
 }
 
 function itensVisiveis(){
@@ -370,9 +371,12 @@ function renderizar(){
       '<div class="meta">' + esc(rotuloFonte(item)) + dur + "</div>" +
       '<div class="acoes">' +
         '<button class="play">' + (item.tipo === "video" ? "▶ Assistir" : "▶ Tocar") + "</button>" +
+        '<button class="remover compartilhar-item" title="Compartilhar esta música">↗</button>' +
         (logado ? '<button class="remover" title="Eliminar">🗑</button>' : '') +
       "</div>";
+    card.dataset.id = item.id;
     card.querySelector(".play").addEventListener("click", () => tocar(item));
+    card.querySelector(".compartilhar-item").addEventListener("click", () => compartilharItem(item));
     const btnRemover = card.querySelector(".remover");
     if(btnRemover) btnRemover.addEventListener("click", () => remover(item));
     lista.appendChild(card);
@@ -474,6 +478,42 @@ document.querySelectorAll(".chip").forEach(chip => {
 $("busca").addEventListener("input", renderizar);
 
 /* ---------- Compartilhar ---------- */
+function linkDoItem(item){
+  const base = location.origin + location.pathname.replace(/[^/]*$/, "");
+  return base + "compartilhar/" + item.id + ".html";
+}
+async function compartilharItem(item){
+  const dados = {
+    title: item.titulo + " — Worship Hub",
+    text: 'Ouça "' + item.titulo + '"' + (item.artista ? " — " + item.artista : "") + " no Worship Hub! 🎵",
+    url: linkDoItem(item)
+  };
+  try{
+    if(navigator.share){ await navigator.share(dados); return; }
+    throw new Error("sem share");
+  }catch(e){
+    if(e && e.name === "AbortError") return;
+    try{
+      await navigator.clipboard.writeText(dados.text + " " + dados.url);
+      alert("Link da música copiado! É só colar onde quiser compartilhar.");
+    }catch(_e){
+      prompt("Copie o link desta música:", dados.url);
+    }
+  }
+}
+function abrirItemDoLink(){
+  const id = new URLSearchParams(location.search).get("musica");
+  if(!id) return;
+  const item = catalogo.find(i => i.id === id);
+  if(!item) return;
+  const card = document.querySelector('.card[data-id="' + id + '"]');
+  if(card){
+    card.scrollIntoView({behavior:"smooth", block:"center"});
+    card.classList.add("playing");
+  }
+  if(item.tipo === "musica") tocar(item);
+}
+
 $("btnCompartilhar").addEventListener("click", async () => {
   const dados = {
     title: "Worship Hub",
