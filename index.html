@@ -4,13 +4,22 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Worship Hub — Músicas e Vídeos</title>
-<meta name="description" content="Worship Hub: músicas e vídeos musicais guardados no GitHub, com player integrado.">
+<meta name="description" content="Ouça louvores ao vivo! Músicas e vídeos da Banda da IPGMM no Worship Hub, com player integrado.">
 <meta name="theme-color" content="#17102b">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
-<meta property="og:title" content="Worship Hub">
-<meta property="og:description" content="Músicas e vídeos musicais com player integrado.">
+<meta property="og:title" content="Worship Hub — Ouça louvores ao vivo!">
+<meta property="og:description" content="Ouça louvores ao vivo! Músicas e vídeos da Banda da IPGMM, com player integrado. Toque e ouça.">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://dlard707.github.io/worship-hub/">
+<meta property="og:image" content="https://dlard707.github.io/worship-hub/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Worship Hub — Ouça louvores ao vivo! Botão de play dourado sobre fundo roxo.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Worship Hub — Ouça louvores ao vivo!">
+<meta name="twitter:description" content="Ouça louvores ao vivo! Músicas e vídeos da Banda da IPGMM, com player integrado.">
+<meta name="twitter:image" content="https://dlard707.github.io/worship-hub/og-image.png">
 <style>
   :root{
     --bg:#120b24; --bg2:#1b1236; --card:#221845; --card2:#2a1e55;
@@ -151,6 +160,7 @@
     </div>
     <input class="search" id="busca" type="search" placeholder="Buscar música ou vídeo...">
     <button class="btn" id="btnAdicionar" style="display:none">＋ Adicionar</button>
+    <button class="btn ghost" id="btnCompartilhar">↗ Compartilhar</button>
     <button class="btn ghost" id="btnAdmin">🔐 Admin</button>
     <button class="btn ghost" id="btnSair" style="display:none">Sair</button>
   </div>
@@ -462,6 +472,28 @@ document.querySelectorAll(".chip").forEach(chip => {
   });
 });
 $("busca").addEventListener("input", renderizar);
+
+/* ---------- Compartilhar ---------- */
+$("btnCompartilhar").addEventListener("click", async () => {
+  const dados = {
+    title: "Worship Hub",
+    text: "Ouça louvores ao vivo! 🎵 Músicas e vídeos da Banda da IPGMM:",
+    url: "https://dlard707.github.io/worship-hub/"
+  };
+  try{
+    if(navigator.share){ await navigator.share(dados); return; }
+    throw new Error("sem share");
+  }catch(e){
+    if(e && e.name === "AbortError") return;
+    try{
+      await navigator.clipboard.writeText(dados.text + " " + dados.url);
+      $("btnCompartilhar").textContent = "✅ Link copiado!";
+      setTimeout(() => $("btnCompartilhar").textContent = "↗ Compartilhar", 2500);
+    }catch(_e){
+      prompt("Copie o link do Worship Hub:", dados.url);
+    }
+  }
+});
 
 /* ---------- Admin (Supabase Auth + Edge Function) ---------- */
 // Chaves públicas do Supabase (seguras no navegador; a senha do admin
