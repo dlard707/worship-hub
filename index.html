@@ -245,6 +245,17 @@
   </div>
 </div>
 
+<div id="confirmarEliminar" style="position:fixed;inset:0;z-index:60;background:rgba(8,5,20,.8);display:none;align-items:center;justify-content:center;padding:18px">
+  <div style="background:var(--card);border:1px solid #46357e;border-radius:16px;padding:22px;max-width:420px;width:100%">
+    <h3 style="margin-bottom:8px">Eliminar item?</h3>
+    <p id="confirmarTexto" style="color:var(--muted);line-height:1.55;margin-bottom:18px"></p>
+    <div style="display:flex;gap:10px;justify-content:flex-end">
+      <button class="btn ghost" id="btnCancelarEliminar">Cancelar</button>
+      <button class="btn" id="btnConfirmarEliminar" style="background:var(--err)">Eliminar</button>
+    </div>
+  </div>
+</div>
+
 <div id="playerVideo">
   <button id="fecharVideo" title="Fechar">✕</button>
   <div class="video-box">
@@ -566,6 +577,19 @@ $("formAdicionar").addEventListener("submit", async e => {
   }
 });
 
+function confirmarEliminacao(item){
+  return new Promise(resolve => {
+    const caixa = $("confirmarEliminar");
+    $("confirmarTexto").textContent = 'Eliminar "' + item.titulo + '"? ' +
+      (item.fonte === "arquivo" ? "O arquivo também será apagado do GitHub." : "Só sai do catálogo.");
+    caixa.style.display = "flex";
+    const fechar = valor => { caixa.style.display = "none"; resolve(valor); };
+    $("btnConfirmarEliminar").onclick = () => fechar(true);
+    $("btnCancelarEliminar").onclick = () => fechar(false);
+    caixa.onclick = e => { if(e.target === caixa) fechar(false); };
+  });
+}
+
 async function remover(item){
   if(!logado){
     $("painelLogin").classList.add("aberto");
@@ -573,8 +597,8 @@ async function remover(item){
     $("statusLogin").textContent = "Entre como admin para eliminar itens.";
     return;
   }
-  if(!confirm('Eliminar "' + item.titulo + '"? ' +
-    (item.fonte === "arquivo" ? "O arquivo também será apagado do GitHub." : "Só sai do catálogo."))) return;
+  const ok = await confirmarEliminacao(item);
+  if(!ok) return;
   try{
     const dados = await adminApi({acao:"eliminar", id:item.id});
     catalogo = dados.catalogo;
