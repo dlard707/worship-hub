@@ -875,9 +875,26 @@ document.querySelectorAll("[data-fechar]").forEach(b =>
 ["popupProjeto","popupDoar"].forEach(id =>
   $(id).addEventListener("click", e => { if(e.target === $(id)) fecharPopup(id); }));
 
+/* Chave PIX oficial do Worship Hub. Se este valor for alterado no repositório,
+   a verificação de integridade abaixo bloqueia o botão de copiar. */
 const PIX_CHAVE = "a2c23354-928f-4cd4-83a3-85ea14e1082b";
+const PIX_SHA256 = "8503715d9d04c5de1ee0b91ea3842b7b9f52ff82c197707a046fe47a6013b1a2";
+let pixIntegro = false;
+(async () => {
+  try{
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(PIX_CHAVE));
+    const hex = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2,"0")).join("");
+    pixIntegro = (hex === PIX_SHA256) && ($("pixChave").textContent.trim() === PIX_CHAVE);
+  }catch(e){ pixIntegro = false; }
+  if(!pixIntegro){
+    $("pixChave").textContent = "⚠️ Chave em verificação — não doe por esta página agora.";
+    $("btnCopiarPix").disabled = true;
+    $("btnCompartilharPix").disabled = true;
+  }
+})();
 $("btnCopiarPix").addEventListener("click", async () => {
   const status = $("statusPix");
+  if(!pixIntegro){ status.className="status erro"; status.textContent="⚠️ Integridade da chave não confirmada. Não doe por aqui agora."; return; }
   try{
     await navigator.clipboard.writeText(PIX_CHAVE);
     status.className = "status ok";
@@ -892,6 +909,7 @@ $("btnCopiarPix").addEventListener("click", async () => {
   }
 });
 $("btnCompartilharPix").addEventListener("click", async () => {
+  if(!pixIntegro) return;
   const texto = "🙏 Apoie o Worship Hub — projeto pessoal e independente de louvor.\n" +
     "Toda doação é revertida integralmente no projeto e nos músicos; nenhuma outra organização recebe por trás.\n" +
     "Chave PIX: " + PIX_CHAVE + "\n" + location.href;
