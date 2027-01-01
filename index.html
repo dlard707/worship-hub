@@ -148,6 +148,13 @@
   .live iframe{position:absolute;inset:0;width:100%;height:100%;border:0;}
   footer{max-width:960px;margin:26px auto 0;padding:0 18px;color:var(--muted);font-size:13px;text-align:center;line-height:1.6;}
   footer a{color:var(--accent2);}
+  .popup-fundo{position:fixed;inset:0;z-index:70;background:rgba(8,5,20,.82);display:none;align-items:center;justify-content:center;padding:18px;}
+  .popup-fundo.aberto{display:flex;}
+  .popup-caixa{background:var(--card);border:1px solid #46357e;border-radius:16px;padding:24px;max-width:520px;width:100%;max-height:86vh;overflow:auto;line-height:1.65;}
+  .popup-caixa h3{margin-bottom:12px;font-size:20px;}
+  .popup-caixa p{margin-bottom:12px;color:var(--text);}
+  .popup-fechar{float:right;background:#2a1e55;color:#fff;border:none;width:36px;height:36px;border-radius:50%;font-size:17px;cursor:pointer;}
+  .pix-chave{word-break:break-all;background:rgba(255,255,255,.06);border:1px dashed #46357e;border-radius:10px;padding:12px;font-family:monospace;font-size:14px;text-align:center;margin:12px 0;user-select:all;}
 </style>
 </head>
 <body>
@@ -173,6 +180,8 @@
     <input class="search" id="busca" type="search" placeholder="Buscar música ou vídeo...">
     <button class="btn" id="btnAdicionar" style="display:none">＋ Adicionar</button>
     <button class="btn ghost" id="btnCompartilhar">↗ Compartilhar</button>
+    <button class="btn ghost" id="btnProjeto">🙏 O projeto</button>
+    <button class="btn ghost" id="btnDoar">💛 Doar</button>
     <button class="btn ghost" id="btnAdmin">🔐 Admin</button>
     <button class="btn ghost" id="btnSair" style="display:none">Sair</button>
   </div>
@@ -306,6 +315,34 @@
       <button class="btn ghost" id="btnCancelarEliminar">Cancelar</button>
       <button class="btn" id="btnConfirmarEliminar" style="background:var(--err)">Eliminar</button>
     </div>
+  </div>
+</div>
+
+<div class="popup-fundo" id="popupProjeto">
+  <div class="popup-caixa">
+    <button class="popup-fechar" data-fechar="popupProjeto">✕</button>
+    <h3>🙏 O que é o Worship Hub</h3>
+    <p>O Worship Hub nasceu para você que, por diversas circunstâncias da vida — trabalho, saúde, distância, horário, motivos de índole política ou diferenças doutrinais — hoje não participa de uma congregação religiosa, mas que, como filho de Deus, tem o direito de participar de um culto de louvor ao Senhor Jesus Cristo.</p>
+    <p>Aqui você encontra gravações de louvor feitas por músicos que creem que adorar não depende de um lugar, de um horário nem de concordar com tudo: onde você estiver, a qualquer hora, você pode ouvir, cantar junto e louvar ao Senhor.</p>
+    <p>Este é um projeto pessoal e independente, feito com carinho para que ninguém fique sem o seu momento de adoração. Sinta-se em casa — este culto também é seu. 🙏🎵</p>
+  </div>
+</div>
+
+<div class="popup-fundo" id="popupDoar">
+  <div class="popup-caixa">
+    <button class="popup-fechar" data-fechar="popupDoar">✕</button>
+    <h3>💛 Apoie o Worship Hub</h3>
+    <p>O Worship Hub é um projeto pessoal e independente, mantido pelos músicos que participam das gravações aqui publicadas.</p>
+    <p>Toda doação feita nesta página é voluntária e será revertida integralmente no projeto: manutenção da página, equipamentos, gravações e apoio direto aos músicos envolvidos.</p>
+    <p>Nenhuma outra organização — igreja, empresa ou instituição — recebe, administra ou se beneficia dessas doações. O Worship Hub não arrecada em nome de terceiros.</p>
+    <p>Ao doar, você apoia diretamente este projeto e os músicos que o fazem acontecer. Obrigado pela sua generosidade! 🙏</p>
+    <p style="text-align:center"><b>Chave PIX</b></p>
+    <div class="pix-chave" id="pixChave">a2c23354-928f-4cd4-83a3-85ea14e1082b</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+      <button class="btn" id="btnCopiarPix">📋 Copiar chave PIX</button>
+      <button class="btn ghost" id="btnCompartilharPix">↗ Encaminhar</button>
+    </div>
+    <div class="status" id="statusPix" style="text-align:center"></div>
   </div>
 </div>
 
@@ -827,6 +864,49 @@ async function carregarVisitas(){
     status.textContent = "Não consegui carregar as visitas: " + err.message;
   }
 }
+
+/* ---------- Popups: projeto e doação ---------- */
+function abrirPopup(id){ $(id).classList.add("aberto"); }
+function fecharPopup(id){ $(id).classList.remove("aberto"); }
+$("btnProjeto").addEventListener("click", () => abrirPopup("popupProjeto"));
+$("btnDoar").addEventListener("click", () => abrirPopup("popupDoar"));
+document.querySelectorAll("[data-fechar]").forEach(b =>
+  b.addEventListener("click", () => fecharPopup(b.dataset.fechar)));
+["popupProjeto","popupDoar"].forEach(id =>
+  $(id).addEventListener("click", e => { if(e.target === $(id)) fecharPopup(id); }));
+
+const PIX_CHAVE = "a2c23354-928f-4cd4-83a3-85ea14e1082b";
+$("btnCopiarPix").addEventListener("click", async () => {
+  const status = $("statusPix");
+  try{
+    await navigator.clipboard.writeText(PIX_CHAVE);
+    status.className = "status ok";
+    status.textContent = "✅ Chave PIX copiada! É só colar no app do seu banco.";
+  }catch(e){
+    const sel = window.getSelection();
+    const faixa = document.createRange();
+    faixa.selectNodeContents($("pixChave"));
+    sel.removeAllRanges(); sel.addRange(faixa);
+    status.className = "status";
+    status.textContent = "Chave selecionada — toque e segure para copiar.";
+  }
+});
+$("btnCompartilharPix").addEventListener("click", async () => {
+  const texto = "🙏 Apoie o Worship Hub — projeto pessoal e independente de louvor.\n" +
+    "Toda doação é revertida integralmente no projeto e nos músicos; nenhuma outra organização recebe por trás.\n" +
+    "Chave PIX: " + PIX_CHAVE + "\n" + location.href;
+  if(navigator.share){
+    try{ await navigator.share({title:"Worship Hub — Doação", text:texto}); }catch(e){}
+  }else{
+    try{
+      await navigator.clipboard.writeText(texto);
+      $("statusPix").className = "status ok";
+      $("statusPix").textContent = "✅ Texto com a chave copiado para encaminhar.";
+    }catch(e){
+      prompt("Copie para encaminhar:", texto);
+    }
+  }
+});
 
 carregarCatalogo();
 carregarLive();
