@@ -238,6 +238,24 @@
       <div class="status" id="statusForm"></div>
     </form>
     <hr style="border:none;border-top:1px solid #46357e;margin:20px 0">
+    <h2>📊 Visitas</h2>
+    <p class="ajuda">Contador de visitas ao Worship Hub (só você, logado como admin, vê estes números).</p>
+    <div id="visitasResumo" style="display:flex;gap:14px;flex-wrap:wrap;margin:10px 0">
+      <div style="background:rgba(255,255,255,.05);border:1px solid #46357e;border-radius:12px;padding:12px 18px;text-align:center">
+        <div style="font-size:28px;font-weight:700" id="visitasTotal">—</div>
+        <div style="color:var(--muted);font-size:13px">Total</div>
+      </div>
+      <div style="background:rgba(255,255,255,.05);border:1px solid #46357e;border-radius:12px;padding:12px 18px;text-align:center">
+        <div style="font-size:28px;font-weight:700" id="visitasHoje">—</div>
+        <div style="color:var(--muted);font-size:13px">Hoje</div>
+      </div>
+      <div style="background:rgba(255,255,255,.05);border:1px solid #46357e;border-radius:12px;padding:12px 18px;text-align:center">
+        <div style="font-size:28px;font-weight:700" id="visitas7dias">—</div>
+        <div style="color:var(--muted);font-size:13px">Últimos 7 dias</div>
+      </div>
+    </div>
+    <div class="status" id="statusVisitas"></div>
+    <hr style="border:none;border-top:1px solid #46357e;margin:20px 0">
     <h2>🔴 Transmissão ao vivo (YouTube)</h2>
     <p class="ajuda">Inicie a live no YouTube, cole aqui o link dela e clique em <b>Ativar live</b>:
     a seção AO VIVO aparece no topo do Worship Hub para todo mundo. Ao terminar, clique em <b>Encerrar live</b>.</p>
@@ -630,6 +648,7 @@ function atualizarUIAdmin(){
   $("btnSair").style.display = logado ? "" : "none";
   $("btnAdmin").style.display = logado ? "none" : "";
   if(!logado) $("painelAdicionar").classList.remove("aberto");
+  if(logado) carregarVisitas();
   renderizar();
 }
 sb.auth.getSession().then(({data}) => { logado = !!data.session; atualizarUIAdmin(); });
@@ -759,6 +778,54 @@ async function remover(item){
     renderizar();
   }catch(err){
     alert("Não consegui eliminar: " + err.message);
+  }
+}
+
+/* ---------- Contador de visitas ---------- */
+// Registra 1 visita por sessão do navegador (não conta recarregamentos).
+// Só grava a data/hora no Supabase; nenhum dado pessoal do visitante.
+try{
+  if(!sessionStorage.getItem("wh-visita")){
+    sessionStorage.setItem("wh-visita", "1");
+    fetch(SUPABASE_URL + "/rest/v1/visitas", {
+      method: "POST",
+      headers: {
+        "apikey": SUPABASE_ANON_KEY,
+        "Authorization": "Bearer " + SUPABASE_ANON_KEY,
+        "Content-Type": "application/json",
+        "Prefer": "return=minimal"
+      },
+      body: JSON.stringify({pagina: location.pathname})
+    }).catch(()=>{});
+  }
+}catch(e){}
+
+async function carregarVisitas(){
+  const status = $("statusVisitas");
+  try{
+    const agora = new Date();
+    const inicioHoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate()).toISOString();
+    const inicio7 = new Date(agora.getTime() - 7*24*60*60*1000).toISOString();
+    const contar = async filtro => {
+      const r = await fetch(SUPABASE_URL + "/rest/v1/visitas?select=id" + filtro, {
+        headers: {
+          "apikey": SUPABASE_ANON_KEY,
+          "Authorization": "Bearer " + (await sb.auth.getSession()).data.session.access_token,
+          "Prefer": "count=exact",
+          "Range": "0-0"
+        }
+      });
+      if(!r.ok) throw new Error("Servidor respondeu " + r.status);
+      const faixa = r.headers.get("content-range") || "";
+      return faixa.includes("/") ? faixa.split("/")[1] : "?";
+    };
+    $("visitasTotal").textContent = await contar("");
+    $("visitasHoje").textContent = await contar("&criado_em=gte." + encodeURIComponent(inicioHoje));
+    $("visitas7dias").textContent = await contar("&criado_em=gte." + encodeURIComponent(inicio7));
+    status.className = "status"; status.textContent = "";
+  }catch(err){
+    status.className = "status erro";
+    status.textContent = "Não consegui carregar as visitas: " + err.message;
   }
 }
 
