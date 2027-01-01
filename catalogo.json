@@ -21,5 +21,19 @@
     "tipo": "musica",
     "titulo": "Na Terra Como no Céu",
     "url": "musicas/louvor-domingo-2a-musica-master.mp3"
+  },
+  {
+    "id": "louvor-27-12-myci5gur",
+    "titulo": "Louvor 27/12",
+    "artista": "",
+    "creditos": [
+      {
+        "papel": "Lead Vocal e Violão",
+        "nome": "Keila Larronda, Baixo: David Larronda, Bateria: Pedro Rios"
+      }
+    ],
+    "tipo": "musica",
+    "fonte": "arquivo",
+    "url": "musicas/louvor-27-12-myci5gur.mp3"
   }
 ]
